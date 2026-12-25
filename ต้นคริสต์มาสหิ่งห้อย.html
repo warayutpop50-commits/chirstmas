@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ต้นคริสต์มาสหิ่งห้อย</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Charm:wght@700&display=swap');
+  html,body{margin:0;height:100%;overflow:hidden;background:#07142b}
+  canvas{display:block;width:100%;height:100%;cursor:pointer;touch-action:none}
+  h1,p{position:fixed;left:0;right:0;margin:0;text-align:center;pointer-events:none;color:#fff1c9;font-family:'Charm',cursive}
+  h1{top:4vh;font-size:clamp(28px,6vw,52px);text-shadow:0 0 18px #ffb84d}
+  p{bottom:3vh;font-size:18px;opacity:.75}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="ต้นคริสต์มาสแสงหมุน"></canvas>
+<h1>สุขสันต์วันคริสต์มาส</h1>
+<p>แตะเพื่อจุดพลุและเปลี่ยนสีต้นไม้ ลากเพื่อหมุน</p>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const themes = [
+  ['#5dffb0','#ffd36b','#ff5d73'],   // คลาสสิก
+  ['#7ee8ff','#ffffff','#8f9bff'],   // น้ำแข็ง
+  ['#ff8fd8','#ffe27a','#b58cff'],   // ลูกกวาด
+  ['#ffb347','#fff0b3','#ff6f3c']    // แสงเทียน
+];
+let theme = 0, W, H, angle = 0, speed = .006, down = null, moved = false;
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// เกลียวแสง 3 เส้น + ใบที่กระจายทั่วต้น
+const lights = [];
+for (let s = 0; s < 3; s++)
+  for (let i = 0; i < 260; i++) {
+    const t = i / 260;
+    lights.push({t, a: t * Math.PI * 12 + s * 2.094, r: t, c: s, size: 2.2});
+  }
+for (let i = 0; i < 900; i++) {
+  const t = Math.sqrt(Math.random());
+  lights.push({t, a: rand(0, 6.283), r: t * rand(.25, .95), c: 0, size: rand(.6, 1.6)});
+}
+const snow = Array.from({length: 180}, () => ({x: Math.random(), y: Math.random(), r: rand(.5, 2.5)}));
+let sparks = [];
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  c.width = W * d; c.height = H * d;
+  x.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener('resize', resize);
+resize();
+
+function dot(px, py, r, color, alpha) {
+  x.fillStyle = color;
+  x.globalAlpha = alpha * .18;
+  x.beginPath(); x.arc(px, py, r * 3.5, 0, 6.283); x.fill();
+  x.globalAlpha = alpha;
+  x.beginPath(); x.arc(px, py, r, 0, 6.283); x.fill();
+}
+
+function star(px, py, r) {
+  x.save();
+  x.translate(px, py);
+  x.shadowColor = '#ffd36b'; x.shadowBlur = 35;
+  x.fillStyle = '#fff1a8'; x.globalAlpha = 1;
+  x.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r;
+    x.lineTo(Math.cos(a) * k, Math.sin(a) * k);
+  }
+  x.fill();
+  x.restore();
+}
+
+function draw(time) {
+  x.globalCompositeOperation = 'source-over';
+  x.globalAlpha = 1;
+  x.fillStyle = '#07142b';
+  x.fillRect(0, 0, W, H);
+
+  for (const f of snow) {
+    f.y = (f.y + f.r * .0006) % 1;
+    x.globalAlpha = .6; x.fillStyle = '#dfeaff';
+    x.beginPath();
+    x.arc(f.x * W + Math.sin(time / 900 + f.r * 9) * 8, f.y * H, f.r, 0, 6.283);
+    x.fill();
+  }
+
+  const h = H * .62, top = H * .2, wide = Math.min(W * .4, H * .28);
+  x.globalCompositeOperation = 'lighter';
+  angle += speed;
+  const colors = themes[theme];
+
+  for (const l of lights) {
+    const a = l.a + angle;
+    const z = Math.sin(a);                     // ความลึก: หน้า = 1, หลัง = -1
+    const px = W / 2 + Math.cos(a) * l.r * wide;
+    const py = top + l.t * h + z * l.r * wide * .18;
+    const twinkle = .75 + .25 * Math.sin(time / 250 + l.a * 7);
+    dot(px, py, l.size * (1 + z * .35), colors[l.c], (.6 + z * .35) * twinkle);
+  }
+
+  // เงาแสงบนพื้นหิมะ
+  for (let i = 0; i < 90; i++) {
+    const a = i / 90 * 6.283 - angle * 2;
+    dot(W / 2 + Math.cos(a) * wide * 1.15, top + h + 28 + Math.sin(a) * wide * .2, 1.3, colors[i % 3], .7);
+  }
+
+  star(W / 2, top - 8, 18 + Math.sin(time / 300) * 2);
+
+  sparks = sparks.filter(s => s.life > 0);
+  for (const s of sparks) {
+    s.x += s.vx; s.y += s.vy; s.vy += .05; s.life -= .015;
+    dot(s.x, s.y, 2, s.c, Math.max(s.life, 0));
+  }
+  requestAnimationFrame(draw);
+}
+
+c.addEventListener('pointerdown', e => { down = e.clientX; moved = false; });
+c.addEventListener('pointermove', e => {
+  if (down === null) return;
+  const dx = e.clientX - down;
+  if (Math.abs(dx) > 3) { moved = true; angle -= dx * .01; down = e.clientX; }
+});
+c.addEventListener('pointerup', e => {
+  down = null;
+  if (moved) return;
+  theme = (theme + 1) % themes.length;
+  for (let i = 0; i < 90; i++) {
+    const a = rand(0, 6.283), v = rand(1, 5);
+    sparks.push({x: e.clientX, y: e.clientY, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c: themes[theme][i % 3]});
+  }
+});
+c.addEventListener('pointercancel', () => down = null);
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
